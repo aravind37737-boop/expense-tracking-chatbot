@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced Expense Chatbot</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    background: linear-gradient(135deg, #4CAF50, #2e7d32);
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.chat-container {
+    width: 420px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-header {
+    padding: 15px;
+    background: #2e7d32;
+    color: white;
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.chat-box {
+    flex: 1;
+    padding: 10px;
+    overflow-y: auto;
+}
+
+.message {
+    margin: 8px 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    max-width: 85%;
+    white-space: pre-line;
+}
+
+.user {
+    background: #dcf8c6;
+    align-self: flex-end;
+}
+
+.bot {
+    background: #f1f1f1;
+    align-self: flex-start;
+}
+
+.chat-input {
+    display: flex;
+    border-top: 1px solid #ddd;
+}
+
+input {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    outline: none;
+}
+
+button {
+    background: #2e7d32;
+    color: white;
+    border: none;
+    padding: 12px 15px;
+    cursor: pointer;
+}
+canvas {
+    max-width: 100%;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">🤖 Smart Expense Bot</div>
+    <div class="chat-box" id="chatBox"></div>
+    <div class="chat-input">
+        <input id="userInput" placeholder="Type a command..." />
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+let chart;
+
+const chatBox = document.getElementById("chatBox");
+
+function addMessage(text, sender) {
+    const msg = document.createElement("div");
+    msg.className = `message ${sender}`;
+    msg.textContent = text;
+    chatBox.appendChild(msg);
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function sendMessage() {
+    const input = document.getElementById("userInput");
+    const text = input.value.trim();
+    if (!text) return;
+    addMessage(text, "user");
+    input.value = "";
+    setTimeout(() => botReply(text.toLowerCase()), 400);
+}
+
+function botReply(text) {
+
+    const parts = text.split(" ");
+
+    if (parts[0] === "add" && parts.length >= 3) {
+        const amount = parseFloat(parts[1]);
+        const category = parts[2];
+        const date = parts[3] || new Date().toISOString().split("T")[0];
+
+        if (isNaN(amount)) {
+            addMessage("❌ Invalid amount.", "bot");
+            return;
+        }
+
+        expenses.push({ amount, category, date });
+        localStorage.setItem("expenses", JSON.stringify(expenses));
+        addMessage(`✅ Added ₹${amount} to ${category} on ${date}`, "bot");
+
+    } 
+    else if (text === "total") {
+        const total = expenses.reduce((s, e) => s + e.amount, 0);
+        addMessage(`💰 Total Expenses: ₹${total}`, "bot");
+    }
+
+    else if (text === "summary") {
+        showSummary();
+    }
+
+    else if (text === "month") {
+        showMonthly();
+    }
+
+    else if (text === "history") {
+        if (expenses.length === 0) {
+            addMessage("📭 No expenses yet.", "bot");
+            return;
+        }
+        let msg = "🧾 Expense History:\n";
+        expenses.slice(-10).forEach(e => {
+            msg += `₹${e.amount} - ${e.category} (${e.date})\n`;
+        });
+        addMessage(msg, "bot");
+    }
+
+    else if (text === "clear") {
+        expenses = [];
+        localStorage.removeItem("expenses");
+        addMessage("🗑️ All expenses cleared.", "bot");
+    }
+
+    else {
+        addMessage(
+            "📌 Commands:\n" +
+            "add <amount> <category> [date]\n" +
+            "total\nsummary\nmonth\nhistory\nclear",
+            "bot"
+        );
+    }
+}
+
+function showSummary() {
+    let summary = {};
+    expenses.forEach(e => {
+        summary[e.category] = (summary[e.category] || 0) + e.amount;
+    });
+
+    let msg = "📊 Category Summary:\n";
+    for (let c in summary) {
+        msg += `${c}: ₹${summary[c]}\n`;
+    }
+    addMessage(msg, "bot");
+    drawChart(summary);
+}
+
+function showMonthly() {
+    const month = new Date().toISOString().slice(0,7);
+    const total = expenses
+        .filter(e => e.date.startsWith(month))
+        .reduce((s,e)=>s+e.amount,0);
+
+    addMessage(`📅 This Month (${month}) Total: ₹${total}`, "bot");
+}
+
+function drawChart(data) {
+    const canvas = document.createElement("canvas");
+    chatBox.appendChild(canvas);
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(canvas, {
+        type: "pie",
+        data: {
+            labels: Object.keys(data),
+            datasets: [{
+                data: Object.values(data)
+            }]
+        }
+    });
+}
+
+addMessage("👋 Hi! Try: add 300 food", "bot");
+</script>
+
+</body>
+</html>
